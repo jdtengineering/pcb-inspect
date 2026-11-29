@@ -1,0 +1,367 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>pcbdata struct</title><style>*{box-sizing:border-box}body{max-width:58rem;margin:auto;padding:clamp(1rem,4vw,3rem);font:1rem/1.6 Panton,system-ui,sans-serif;color:#292c35}a{color:#534294}pre{padding:1rem;background:#f2f4f7;overflow:auto}img{max-width:100%}table{display:block;overflow:auto}nav{padding:1rem 0}h1,h2{line-height:1.2}</style><header><img width="220" alt="JDT Engineering" src="docs/assets/jdt-logo-horizontaal-tagline-kleur.svg"></header><nav><a href="README.html">PCB Inspect guide</a></nav><main><h1>pcbdata struct</h1>
+<p>This document describes pcbdata json structure that plugin
+extracts from PCB file and injects into generated bom page.</p>
+<p>Notes on conventions:</p>
+<ul>
+<li>Coordinate system has origin in top left corner i.e. Y grows downwards</li>
+<li>All angles are in degrees measured clockwise from positive X axis vector</li>
+<li>Units are arbitrary but some browsers will not handle too large numbers
+well so sticking to mm/mils is preferred.</li>
+</ul>
+<pre><code class="language-js">pcbdata = {
+   // Describes bounding box of all edge cut drawings.
+   // Used for determining default zoom and pan values to fit
+   // whole board on canvas.
+  &quot;edges_bbox&quot;: {
+    &quot;minx&quot;: 1,
+    &quot;miny&quot;: 2,
+    &quot;maxx&quot;: 100,
+    &quot;maxy&quot;: 200,
+  },
+  // Describes all edge cut drawings including ones in footprints.
+  // See drawing structure description below.
+  &quot;edges&quot;: [drawing1, drawing2, ...],
+  // Optional physical board region in board coordinates, using the same
+  // units as edges. Includes cutouts and boundary-crossing drill notches.
+  // Used for copper/silkscreen clipping, net hit testing and perimeter
+  // drawing, independently of pad visibility. Fabrication is not clipped.
+  // Omit this field when valid geometry is unavailable to preserve the
+  // original rendering. At least one of svgpath or polygons is required.
+  &quot;board_clip&quot;: {
+    // SVG path &#39;d&#39; string. Supports native arcs and curves; each contour
+    // should be closed with Z. Takes precedence over polygons if both exist.
+    &quot;svgpath&quot;: svgpath,
+    // Closed contours; the last point connects back to the first.
+    // Even-odd filling applies to both representations: nested contours
+    // form cutouts, and separate outer contours form board islands.
+    &quot;polygons&quot;: [
+      [[point1x, point1y], [point2x, point2y], ...],
+      ...
+    ],
+  },
+  &quot;drawings&quot;: {
+    // Contains all drawings + reference + value texts on silkscreen
+    // layer grouped by front and back.
+    &quot;silkscreen&quot;: {
+      &quot;F&quot;: [drawing1, drawing2, ...],
+      &quot;B&quot;: [drawing1, drawing2, ...],
+    },
+    // Same as above but for fabrication layer.
+    &quot;fabrication&quot;: {
+      &quot;F&quot;: [drawing1, drawing2, ...],
+      &quot;B&quot;: [drawing1, drawing2, ...],
+    },
+  },
+  // Describes footprints.
+  // See footprint structure description below.
+  // index of entry corresponds to component&#39;s numeric ID
+  &quot;footprints&quot;: [
+    footprint1,
+    footprint2,
+    ...
+  ],
+  // Optional track data. Vias are 0 length tracks.
+  &quot;tracks&quot;: {
+    &quot;F&quot;: [
+      {
+        // In case of line segment or via (via is 0 length segment)
+        &quot;start&quot;: [x, y],
+        &quot;end&quot;: [x, y],
+        // In case of arc
+        &quot;center&quot;: [x, y],
+        &quot;startangle&quot;:
+        &quot;radius&quot;: radius,
+        &quot;startangle&quot;: angle1,
+        &quot;endangle&quot;: angle2,
+        // Common fields
+        &quot;width&quot;: w,
+        // Optional net name
+        &quot;net&quot;: netname,
+        // Optional drill diameter (un-tented vias only)
+        &quot;drillsize&quot;: x
+      },
+      ...
+    ],
+    &quot;B&quot;: [...]
+  },
+  // Optional zone data (should be present if tracks are present).
+  &quot;zones&quot;: {
+    &quot;F&quot;: [
+      {
+        // SVG path of the polygon given as &#39;d&#39; attribute of svg spec.
+        // If &quot;svgpath&quot; is present &quot;polygons&quot; is ignored.
+        &quot;svgpath&quot;: svgpath,
+        // optional fillrule flag, defaults to nonzero
+        &quot;fillrule&quot;: &quot;nonzero&quot; | &quot;evenodd&quot;,
+        &quot;polygons&quot;: [
+          // Set of polylines same as in polygon drawing.
+          [[point1x, point1y], [point2x, point2y], ...],
+        ],
+        // Optional net name.
+        &quot;net&quot;: netname,
+      },
+      ...
+    ],
+    &quot;B&quot;: [...]
+  },
+  // Optional net name list.
+  &quot;nets&quot;: [net1, net2, ...],
+  // PCB metadata from the title block.
+  &quot;metadata&quot;: {
+    &quot;title&quot;: &quot;title&quot;,
+    &quot;revision&quot;: &quot;rev&quot;,
+    &quot;company&quot;: &quot;Horns and Hoofs&quot;,
+    &quot;date&quot;: &quot;2019-04-18&quot;,
+    &quot;variant&quot;: &quot;var&quot; // optional
+  },
+  // Contains full bom table as well as filtered by front/back.
+  // See bom row description below.
+  &quot;bom&quot;: {
+    &quot;both&quot;: [bomrow1, bomrow2, ...],
+    &quot;F&quot;:  [bomrow1, bomrow2, ...],
+    &quot;B&quot;:  [bomrow1, bomrow2, ...],
+    // numeric IDs of DNP components that are not in BOM
+    &quot;skipped&quot;: [id1, id2, ...]
+    // Fields map is keyed on component ID with values being field data.
+    // It&#39;s order corresponds to order of fields data in config struct.
+    &quot;fields&quot; {
+      id1: [field1, field2, ...],
+      id2: [field1, field2, ...],
+      ...
+    }
+  },
+  // Contains parsed stroke data from newstroke font for
+  // characters used on the pcb.
+  &quot;font_data&quot;: {
+    &quot;a&quot;: {
+      &quot;w&quot;: character_width,
+      // Contains array of polylines that form the character shape.
+      &quot;l&quot;: [
+        [[point1x, point1y], [point2x, point2y],...],
+        ...
+      ]
+    },
+    &quot;%&quot;: {
+      ...
+    },
+    ...
+  },
+}
+</code></pre>
+<h1>drawing struct</h1>
+<p>All drawings are either graphical items (arcs, lines, circles, curves)
+or text.</p>
+<p>Rendering method and properties are determined based on <code>type</code>
+attribute.</p>
+<h2>graphical items</h2>
+<h3>segment</h3>
+<pre><code class="language-js">{
+  &quot;type&quot;: &quot;segment&quot;,
+  &quot;start&quot;: [x, y],
+  &quot;end&quot;: [x, y],
+  &quot;width&quot;: width,
+}
+</code></pre>
+<h3>rect</h3>
+<pre><code class="language-js">{
+  &quot;type&quot;: &quot;rect&quot;,
+  &quot;start&quot;: [x, y], // coordinates of opposing corners
+  &quot;end&quot;: [x, y],
+  &quot;width&quot;: width,
+}
+</code></pre>
+<h3>circle</h3>
+<pre><code class="language-js">{
+  &quot;type&quot;: &quot;circle&quot;,
+  &quot;start&quot;: [x, y],
+  &quot;radius&quot;: radius,
+  // Optional boolean, defaults to 0
+  &quot;filled&quot;: 0,
+  // Line width (only has effect for non-filled shapes)
+  &quot;width&quot;: width,
+}
+</code></pre>
+<h3>arc</h3>
+<pre><code class="language-js">{
+  &quot;type&quot;: &quot;arc&quot;,
+  &quot;width&quot;: width,
+  // SVG path of the arc given as &#39;d&#39; attribute of svg spec.
+  // If this parameter is specified everything below it is ignored.
+  &quot;svgpath&quot;: svgpath,
+  &quot;start&quot;: [x, y], // arc center
+  &quot;radius&quot;: radius,
+  &quot;startangle&quot;: angle1,
+  &quot;endangle&quot;: angle2,
+}
+</code></pre>
+<h3>curve</h3>
+<pre><code class="language-js">{
+  &quot;type&quot;: &quot;curve&quot;, // Bezier curve
+  &quot;start&quot;: [x, y],
+  &quot;end&quot;: [x, y],
+  &quot;cpa&quot;: [x, y], // control point A
+  &quot;cpb&quot;: [x, y], // control point B
+  &quot;width&quot;: width,
+}
+</code></pre>
+<h3>polygon</h3>
+<pre><code class="language-js">{
+  &quot;type&quot;: &quot;polygon&quot;,
+  // Optional, defaults to 1
+  &quot;filled&quot;: 1,
+  // Line width (only has effect for non-filled shapes)
+  &quot;width&quot;: width
+  // SVG path of the polygon given as &#39;d&#39; attribute of svg spec.
+  // If this parameter is specified everything below it is ignored.
+  &quot;svgpath&quot;: svgpath,
+  &quot;pos&quot;: [x, y],
+  &quot;angle&quot;: angle,
+  &quot;polygons&quot;: [
+    // Polygons are described as set of outlines.
+    [
+      [point1x, point1y], [point2x, point2y], ...
+    ],
+    ...
+  ]
+}
+</code></pre>
+<h2>text</h2>
+<pre><code class="language-js">{
+  &quot;pos&quot;: [x, y],
+  &quot;text&quot;: text,
+  // SVG path of the text given as &#39;d&#39; attribute of svg spec.
+  // If this parameter is specified then height, width, angle,
+  // text attributes and justification is ignored. Rendering engine
+  // will not attempt to read character data from newstroke font and
+  // will draw the path as is. &quot;thickness&quot; will be used as stroke width.
+  &quot;svgpath&quot;: svgpath,
+  // If polygons are specified then remaining attributes are ignored
+  &quot;polygons&quot;: [
+    // Polygons are described as set of outlines.
+    [
+      [point1x, point1y], [point2x, point2y], ...
+    ],
+    ...
+  ],
+  &quot;height&quot;: height,
+  &quot;width&quot;: width,
+  // -1: justify left/top
+  // 0: justify center
+  // 1: justify right/bot
+  &quot;justify&quot;: [horizontal, vertical],
+  // Either the thickness or the fillrule must be used
+  &quot;thickness&quot;: thickness,
+  // fillrule is only supported for svgpath
+  &quot;fillrule&quot;: &quot;nonzero&quot; | &quot;evenodd&quot;,
+  &quot;attr&quot;: [
+    // may include none, one or both
+    &quot;italic&quot;, &quot;mirrored&quot;
+  ],
+  &quot;angle&quot;: angle,
+  // Present only if text is reference designator
+  &quot;ref&quot;: 1,
+  // Present only if text is component value
+  &quot;val&quot;: 1,
+}
+</code></pre>
+<h1>footprint struct</h1>
+<p>Footprints are a collection of pads, drawings and some metadata.</p>
+<pre><code class="language-js">{
+  &quot;ref&quot;: reference,
+  &quot;center&quot;: [x, y],
+  &quot;bbox&quot;: {
+    // Position of the rotation center of the bounding box.
+    &quot;pos&quot;: [x, y],
+    // Rotation angle in degrees.
+    &quot;angle&quot;: angle,
+    // Left top corner position relative to center (after rotation)
+    &quot;relpos&quot;: [x, y],
+    &quot;size&quot;: [x, y],
+  },
+  &quot;pads&quot;: [
+    {
+      &quot;layers&quot;: [
+        // Contains one or both
+        &quot;F&quot;, &quot;B&quot;,
+      ],
+      &quot;pos&quot;: [x, y],
+      &quot;size&quot;: [x, y],
+      &quot;angle&quot;: angle,
+      // Only present if pad is considered first pin.
+      // Pins are considered first if it&#39;s name is one of
+      // 1, A, A1, P1, PAD1
+      // OR footprint has no pads named as one of above and
+      // current pad&#39;s name is lexicographically smallest.
+      &quot;pin1&quot;: 1,
+      // Shape is one of &quot;rect&quot;, &quot;oval&quot;, &quot;circle&quot;, &quot;roundrect&quot;, &quot;chamfrect&quot;, custom&quot;.
+      &quot;shape&quot;: shape,
+      // Only present if shape is &quot;custom&quot;.
+      // SVG path of the polygon given as &#39;d&#39; attribute of svg spec.
+      // If &quot;svgpath&quot; is present &quot;polygons&quot;, &quot;pos&quot;, &quot;angle&quot; are ignored.
+      &quot;svgpath&quot;: svgpath,
+      &quot;polygons&quot;: [
+        // Set of polylines same as in polygon drawing.
+        [[point1x, point1y], [point2x, point2y], ...],
+        ...
+      ],
+      // Only present if shape is &quot;roundrect&quot; or &quot;chamfrect&quot;.
+      &quot;radius&quot;: radius,
+      // Only present if shape is &quot;chamfrect&quot;.
+      // chamfpos is a bitmask, left = 1, right = 2, bottom left = 4, bottom right = 8
+      &quot;chamfpos&quot;: chamfpos,
+      &quot;chamfratio&quot;: ratio,
+      // Pad type is &quot;th&quot; for standard and NPTH pads
+      // &quot;smd&quot; otherwise.
+      &quot;type&quot;: type,
+      // Present only if type is &quot;th&quot;.
+      // One of &quot;circle&quot;, &quot;oblong&quot; or &quot;rect&quot;.
+      &quot;drillshape&quot;: drillshape,
+      // Present only if type is &quot;th&quot;. In case of circle shape x is diameter, y is ignored.
+      &quot;drillsize&quot;: [x, y],
+      // Optional attribute.
+      &quot;offset&quot;: [x, y],
+      // Optional net name
+      &quot;net&quot;: netname,
+    },
+    ...
+  ],
+  &quot;drawings&quot;: [
+    // Contains only copper F_Cu, B_Cu drawings of the footprint.
+    {
+      // One of &quot;F&quot;, &quot;B&quot;.
+      &quot;layer&quot;: layer,
+      // See drawing struct description above.
+      &quot;drawing&quot;: drawing,
+    },
+    ...
+  ],
+  // One of &quot;F&quot;, &quot;B&quot;.
+  &quot;layer&quot;: layer,
+}
+</code></pre>
+<h1>bom row struct</h1>
+<p>Bom row is a list of reference sets</p>
+<p>Reference set is array of tuples of (ref, id) where id is just
+a unique numeric identifier for each footprint that helps avoid
+collisions when references are duplicated.</p>
+<pre><code class="language-js">[
+  [reference_name, footprint_id],
+  ...
+]
+</code></pre>
+<h1>config struct</h1>
+<pre><code class="language-js">config = {
+  &quot;dark_mode&quot;: bool,
+  &quot;show_pads&quot;: bool,
+  &quot;show_fabrication&quot;: bool,
+  &quot;show_silkscreen&quot;: bool,
+  &quot;highlight_pin1&quot;: &quot;none&quot; | &quot;all&quot; | &quot;selected&quot;,
+  &quot;redraw_on_drag&quot;: bool,
+  &quot;board_rotation&quot;: int,
+  &quot;checkboxes&quot;: &quot;checkbox1,checkbox2,...&quot;,
+  &quot;bom_view&quot;: &quot;bom-only&quot; | &quot;left-right&quot; | &quot;top-bottom&quot;,
+  &quot;layer_view&quot;: &quot;F&quot; | &quot;FB&quot; | &quot;B&quot;,
+  &quot;extra_fields&quot;: [&quot;field1_name&quot;, &quot;field2_name&quot;, ...],
+}
+</code></pre>
+</main></html>

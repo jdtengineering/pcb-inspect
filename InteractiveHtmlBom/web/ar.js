@@ -252,6 +252,7 @@ function getARIframeContent() {
         }
 
         window.addEventListener('message', function(event) {
+            if (event.source !== window.parent) return;
             if (event.data.type === 'init-ar-target') {
                 initializeMindAR(event.data.targetSrc);
             } else if (event.data.type === 'start-ar') {
@@ -291,7 +292,7 @@ function createARIframe() {
   iframe.id = 'ar-iframe';
   iframe.srcdoc = getARIframeContent();
   iframe.style.cssText = 'position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: none; background: transparent; pointer-events: auto;';
-  iframe.setAttribute('allow', 'camera; microphone');
+  iframe.setAttribute('allow', 'camera');
 
   arcanvas.insertBefore(iframe, arcanvas.firstChild);
 }
@@ -321,6 +322,7 @@ window.addEventListener('message', function(event) {
       }
       break;
     case 'ar-ready':
+      startPCBAR();
       document.getElementById('ar-status-text').textContent = 'Searching';
       document.getElementById('ar-status-text').style.color = '#ff9800';
 
@@ -481,181 +483,38 @@ function toggleARLock() {
 }
 
 function handleARPCBClick(clickData) {
-  var currentLayer = settings.canvaslayout;
-  var layerdict = null;
-
-  if (currentLayer === 'F') {
-    layerdict = allcanvas.front;
-  } else if (currentLayer === 'B') {
-    layerdict = allcanvas.back;
-  } else {
-    layerdict = allcanvas.front;
-  }
-
-  if (!layerdict || !layerdict.bg) {
-    console.warn('Layer data not available for AR click');
-    return;
-  }
-
-  var canvasWidth = layerdict.bg.width;
-  var canvasHeight = layerdict.bg.height;
-
-  var flip = (layerdict.layer === "B");
-  var bbox = applyRotation(pcbdata.edges_bbox, flip);
-  var transform = layerdict.transform;
-
-  var pcbWidth = (bbox.maxx - bbox.minx) * transform.s;
-  var pcbHeight = (bbox.maxy - bbox.miny) * transform.s;
-  var pcbX = transform.x + (bbox.minx * transform.s);
-  var pcbY = transform.y + (bbox.miny * transform.s);
-
-  if (flip) {
-    pcbX = canvasWidth + transform.x - (bbox.maxx * transform.s);
-  }
-
-  var canvasClickX = pcbX + (clickData.uvX * pcbWidth);
-  var canvasClickY = pcbY + (clickData.uvY * pcbHeight);
-
-  var simulatedEvent = {
-    offsetX: canvasClickX / devicePixelRatio,
-    offsetY: canvasClickY / devicePixelRatio,
-    hasOwnProperty: function(prop) { return prop === 'offsetX' || prop === 'offsetY'; }
-  };
-
-  handleMouseClick(simulatedEvent, layerdict);
-
-  showARClickFeedback(canvasClickX, canvasClickY, layerdict);
-}
-
-function showARClickFeedback(x, y, layerdict) {
-  var canvas = layerdict.highlight;
-  var ctx = canvas.getContext('2d');
-
-  ctx.save();
-
-  ctx.strokeStyle = '#FF6B6B';
-  ctx.fillStyle = 'rgba(255, 107, 107, 0.3)';
-  ctx.lineWidth = 3;
-
-  ctx.beginPath();
-  ctx.arc(x, y, 20, 0, 2 * Math.PI);
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.beginPath();
-  ctx.moveTo(x - 15, y);
-  ctx.lineTo(x + 15, y);
-  ctx.moveTo(x, y - 15);
-  ctx.lineTo(x, y + 15);
-  ctx.stroke();
-
-  ctx.restore();
-
-  setTimeout(() => {
-    redrawCanvas(layerdict);
-  }, 1000);
+  const side = settings.canvaslayout;
+  const bbox = pcbdata.edges_bbox;
+  const u = side === 'B' ? 1 - clickData.uvX : clickData.uvX;
+  const x = bbox.minx + u * (bbox.maxx - bbox.minx);
+  const y = bbox.miny + clickData.uvY * (bbox.maxy - bbox.miny);
+  selectBoardPoint(side, x, y);
 }
 
 function getPCBCanvasData() {
-  try {
-    var currentLayer = settings.canvaslayout;
-    var layerdict = null;
-
-    if (currentLayer === 'F') {
-      layerdict = allcanvas.front;
-    } else if (currentLayer === 'B') {
-      layerdict = allcanvas.back;
-    } else {
-      layerdict = allcanvas.front;
-    }
-
-    if (!layerdict) {
-      console.error('Failed to get layer data');
-      return null;
-    }
-
-    if (!layerdict.bg || layerdict.bg.width === 0 || layerdict.bg.height === 0) {
-      console.warn('Canvas not properly initialized, width:', layerdict.bg ? layerdict.bg.width : 'undefined', 'height:', layerdict.bg ? layerdict.bg.height : 'undefined');
-      return null;
-    }
-
-    var flip = (layerdict.layer === "B");
-    var bbox = applyRotation(pcbdata.edges_bbox, flip);
-    var transform = layerdict.transform;
-
-    var pcbWidth = (bbox.maxx - bbox.minx) * transform.s;
-    var pcbHeight = (bbox.maxy - bbox.miny) * transform.s;
-
-    var tempCanvas = document.createElement('canvas');
-    var tempCtx = tempCanvas.getContext('2d');
-
-    tempCanvas.width = Math.ceil(pcbWidth);
-    tempCanvas.height = Math.ceil(pcbHeight);
-
-    if (tempCanvas.width <= 0 || tempCanvas.height <= 0) {
-      console.warn('Invalid temp canvas size:', tempCanvas.width, 'x', tempCanvas.height);
-      return null;
-    }
-
-    var pcbX = transform.x + (bbox.minx * transform.s);
-    var pcbY = transform.y + (bbox.miny * transform.s);
-
-    if (flip) {
-      pcbX = layerdict.bg.width + transform.x - (bbox.maxx * transform.s);
-    }
-
-    var sourceX = Math.max(0, Math.min(pcbX, layerdict.bg.width - pcbWidth));
-    var sourceY = Math.max(0, Math.min(pcbY, layerdict.bg.height - pcbHeight));
-    var sourceWidth = Math.min(pcbWidth, layerdict.bg.width - sourceX);
-    var sourceHeight = Math.min(pcbHeight, layerdict.bg.height - sourceY);
-
-    if (layerdict.bg && sourceWidth > 0 && sourceHeight > 0) {
-      tempCtx.drawImage(layerdict.bg,
-        sourceX, sourceY, sourceWidth, sourceHeight,
-        0, 0, tempCanvas.width, tempCanvas.height
-      );
-    }
-
-    if (settings.renderFabrication && layerdict.fab && sourceWidth > 0 && sourceHeight > 0) {
-      tempCtx.drawImage(layerdict.fab,
-        sourceX, sourceY, sourceWidth, sourceHeight,
-        0, 0, tempCanvas.width, tempCanvas.height
-      );
-    }
-
-    if (settings.renderSilkscreen && layerdict.silk && sourceWidth > 0 && sourceHeight > 0) {
-      tempCtx.drawImage(layerdict.silk,
-        sourceX, sourceY, sourceWidth, sourceHeight,
-        0, 0, tempCanvas.width, tempCanvas.height
-      );
-    }
-
-    if (layerdict.highlight && sourceWidth > 0 && sourceHeight > 0) {
-      tempCtx.drawImage(layerdict.highlight,
-        sourceX, sourceY, sourceWidth, sourceHeight,
-        0, 0, tempCanvas.width, tempCanvas.height
-      );
-    }
-
-    var imageData = tempCanvas.toDataURL('image/png');
-
-    return {
-      imageData: imageData,
-      width: tempCanvas.width,
-      height: tempCanvas.height,
-      layer: currentLayer,
-      transform: transform,
-      bbox: bbox,
-      pcbWidth: pcbWidth,
-      pcbHeight: pcbHeight
-    };
-
-  } catch (error) {
-    console.error('Failed to get PCB canvas data:', error);
-    return null;
-  }
+  // Render in target coordinates so panning or rotating the 2D view
+  // leaves the tracked texture registered to the physical board.
+  const side = settings.canvaslayout;
+  const bbox = pcbdata.edges_bbox;
+  const pcbWidth = bbox.maxx - bbox.minx;
+  const pcbHeight = bbox.maxy - bbox.miny;
+  if (!(pcbWidth > 0 && pcbHeight > 0)) return null;
+  const scale = 1024 / Math.max(pcbWidth, pcbHeight);
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(pcbWidth * scale));
+  canvas.height = Math.max(1, Math.round(pcbHeight * scale));
+  const ctx = canvas.getContext('2d');
+  const sx = canvas.width / pcbWidth;
+  const sy = canvas.height / pcbHeight;
+  const flip = side === 'B';
+  ctx.setTransform(flip ? -sx : sx, 0, 0, sy,
+    flip ? bbox.maxx * sx : -bbox.minx * sx, -bbox.miny * sy);
+  const layers = {bg: canvas, fab: canvas, silk: canvas, highlight: canvas,
+    layer: side, transform: {s: scale, zoom: 1}};
+  drawBackground(layers, false);
+  drawHighlightsOnLayer(layers, false);
+  return {imageData: canvas.toDataURL('image/png'), pcbWidth, pcbHeight};
 }
-
 function sendPCBDataToAR() {
   var pcbData = getPCBCanvasData();
   const arIframe = document.getElementById('ar-iframe');
@@ -770,10 +629,6 @@ function setupARLayout() {
   setTimeout(function() {
     changeCanvasLayout('F');
   }, 600);
-
-  setTimeout(function() {
-    startPCBAR();
-  }, 1000);
 }
 
 function updateARButtonStatus() {
@@ -1192,14 +1047,14 @@ function completeARReload() {
   document.getElementById('ar-status-text').textContent = `Switching to ${layerName}`;
   document.getElementById('ar-status-text').style.color = '#ff9800';
 
-  const wasARRunning = pcbARStarted;
+
 
   exitARMode(function() {
     document.getElementById('ar-status-text').textContent = `Loading ${layerName} AR`;
     document.getElementById('ar-status-text').style.color = '#ff9800';
 
     setTimeout(function() {
-      enterARMode(wasARRunning);
+      enterARMode();
     }, 300);
   });
 }
@@ -1220,7 +1075,7 @@ function exitARMode(callback) {
   }
 }
 
-function enterARMode(shouldStartAR) {
+function enterARMode() {
   document.getElementById("arcanvas").style.display = "block";
 
   createARIframe();
@@ -1239,14 +1094,4 @@ function enterARMode(shouldStartAR) {
     document.getElementById("bl-btn").classList.add("depressed");
   }
 
-  if (shouldStartAR) {
-    setTimeout(function() {
-      startPCBAR();
-    }, 1000);
-  } else {
-    setTimeout(function() {
-      document.getElementById('ar-status-text').textContent = 'Ready';
-      document.getElementById('ar-status-text').style.color = '#666';
-    }, 1500);
-  }
 }

@@ -1,0 +1,12 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Camera tracking setup</title><style>*{box-sizing:border-box}body{max-width:58rem;margin:auto;padding:clamp(1rem,4vw,3rem);font:1rem/1.6 Panton,system-ui,sans-serif;color:#292c35}a{color:#534294}pre{padding:1rem;background:#f2f4f7;overflow:auto}img{max-width:100%}table{display:block;overflow:auto}nav{padding:1rem 0}h1,h2{line-height:1.2}</style><header><img width="220" alt="JDT Engineering" src="docs/assets/jdt-logo-horizontaal-tagline-kleur.svg"></header><nav><a href="README.html">PCB Inspect guide</a></nav><main><p>﻿# Camera tracking setup</p>
+<p><a href="README.html">Inspection guide</a></p>
+<p>The automatic generator creates one MindAR target for each side from orthographic KiCad renders. If the physical board differs substantially from the render, supply your own targets using the upstream plugin settings or CLI.</p>
+<ol>
+<li>Capture each side square-on. Crop to the board outlines and keep the same orientation as the corresponding KiCad top or bottom render. Include distinctive component markings. Extra background shifts the position and scale of the overlay.</li>
+<li>Compile each image separately with the <a href="https://hiukim.github.io/mind-ar-js-doc/tools/compile/">MindAR target compiler</a>. Save the outputs as front.mind and back.mind. For confidential designs use a locally hosted compiler.</li>
+<li>From the activated KiCad Python environment, generate the board page using the following command. Use an absolute destination when the output folder should be independent of the board location.</li>
+</ol>
+<pre><code>python InteractiveHtmlBom/generate_interactive_bom.py board.kicad_pcb --no-browser --include-tracks --include-nets --enable-ar --ar-front-mind front.mind --ar-back-mind back.mind --dest-dir /absolute/output
+</code></pre>
+<p>Serve the generated ibom.html over localhost or HTTPS. Select AR, allow the camera and choose the matching board side. Diffuse light helps the tracker distinguish features. The lock control holds the pose for work in a fixed fixture. Release it when the board or camera moves.</p>
+</main></html>

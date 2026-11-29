@@ -3,7 +3,7 @@ import sys
 import threading
 import time
 
-from .compat import get_wx
+from .compat import get_wx, should_create_wx_app
 
 
 def check_for_bom_button():
@@ -45,7 +45,8 @@ def check_for_bom_button():
 
 # sys.argv[0] is '-m' while this package is imported by
 # "python -m InteractiveHtmlBom.generate_interactive_bom"
-if (not os.environ.get('INTERACTIVE_HTML_BOM_CLI_MODE', False) and
+if (should_create_wx_app() and
+    not os.environ.get('INTERACTIVE_HTML_BOM_CLI_MODE', False) and
     not os.path.basename(sys.argv[0]).startswith('generate_interactive_bom') and
     sys.argv[0] != '-m'):
     from .ecad.kicad import InteractiveHtmlBomPlugin

@@ -16,3 +16,6 @@ dist/
 *.kicad_prl
 *.kicad_pro
 *-backups
+
+.venv/
+node_modules/

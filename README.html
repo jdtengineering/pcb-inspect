@@ -1,0 +1,33 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>PCB Inspect</title><style>*{box-sizing:border-box}body{max-width:58rem;margin:auto;padding:clamp(1rem,4vw,3rem);font:1rem/1.6 Panton,system-ui,sans-serif;color:#292c35}a{color:#534294}pre{padding:1rem;background:#f2f4f7;overflow:auto}img{max-width:100%}table{display:block;overflow:auto}nav{padding:1rem 0}h1,h2{line-height:1.2}</style><header><img width="220" alt="JDT Engineering" src="docs/assets/jdt-logo-horizontaal-tagline-kleur.svg"></header><nav><a href="README.html">PCB Inspect guide</a></nav><main><p>﻿# PCB Inspect</p>
+<p><a href="README.html">Read the HTML guide</a> · <a href="ARSETUP.html">AR setup</a> · <a href="DATAFORMAT.html">Board data format</a> · <a href="docs/CHANGELOG.html">Changelog</a></p>
+<p>PCB Inspect overlays selectable KiCad components, pads and nets on a live camera image. The camera tracks a reference image of each side of the board. The BOM and copper views also work on their own.</p>
+<p>JDT Engineering maintains this MIT-licensed fork of <a href="https://github.com/openscopeproject/InteractiveHtmlBom">InteractiveHtmlBom</a>. Its camera viewer comes from <a href="https://github.com/openscopeproject/InteractiveHtmlBom/pull/513">Arthur Zheng&#39;s AR contribution</a>. The JDT generator renders both sides and compiles both tracking targets from one board file. pcb-brain can use the same file-to-file interface.</p>
+<h2>Generate an inspection page</h2>
+<p>Install KiCad 10 with its Python bindings and board models, Node.js 22 or later, and uv. On Windows, run the following from the repository root in PowerShell. The virtual environment uses the Python interpreter bundled with KiCad so the generator can read boards through pcbnew.</p>
+<pre><code>$env:Path = &quot;C:\Program Files\KiCad\10.0\bin;$env:Path&quot;
+uv venv --python &quot;C:\Program Files\KiCad\10.0\bin\python.exe&quot; --system-site-packages .venv
+. .\.venv\Scripts\Activate.ps1
+npm.cmd ci --prefix tools/inspect
+node tools/inspect/node_modules/playwright-core/cli.js install chromium
+node tools/inspect/build.mjs path/to/board.kicad_pcb out/inspection.html
+</code></pre>
+<p>On Linux, activate a venv with access to your installed KiCad Python bindings and put kicad-cli on PATH. The Node commands are the same. Windows with KiCad 10 is the tested configuration.</p>
+<p>The generator uses headless Chromium and requires network access to retrieve three pinned MindAR compiler modules. Their SHA-256 digests are checked before execution. Board rendering and target compilation run locally. The output embeds the board geometry, BOM and both tracking targets, so share it only with people who should have the design.</p>
+<h2>At the bench</h2>
+<p>Serve only the output folder. From the activated environment run the following, then open <a href="http://127.0.0.1:8000/inspection.html">the local inspection page</a>.</p>
+<pre><code>python -m http.server 8000 --bind 127.0.0.1 --directory out
+</code></pre>
+<p>Select <strong>Netlist</strong>, filter by a signal name, and select its row to highlight the copper. Select <strong>AR</strong> and grant camera access. Aim at the top side until the status reads <strong>Locked</strong>. Use <strong>B</strong> when inspecting the underside. Return to the side-by-side layout to close the camera view.</p>
+<p>The AR viewer downloads A-Frame and MindAR at runtime and requires localhost or HTTPS. For a tablet, use an HTTPS host accessible to the device. Plain HTTP on a LAN address does not enable the camera.</p>
+<h2>Tracking limits</h2>
+<p>Alignment depends on how closely the manufactured assembly matches the reference. Missing 3D models, shiny surfaces, overhanging connectors and featureless solder mask can all shift or prevent registration. Confirm alignment on recognizable pads before relying on the highlight. See <a href="ARSETUP.html">AR setup</a> for custom reference images.</p>
+<p>The first integration check used a KiCad 10 board from pcb-brain, headless Chromium with tablet touch emulation and a synthetic camera feed of its render. Bench accuracy and physical iPad camera behavior still need measurement.</p>
+<h2>Development</h2>
+<p>Run the native regression suite from the activated KiCad environment with INTERACTIVE_HTML_BOM_NO_DISPLAY and INTERACTIVE_HTML_BOM_CLI_MODE both set to 1.</p>
+<pre><code>python -m unittest discover -s tests
+node tools/inspect/docs.mjs
+node tools/inspect/docs.mjs --check
+</code></pre>
+<p><a href="https://github.com/openscopeproject/InteractiveHtmlBom/wiki">InteractiveHtmlBom user manual</a> · <a href="https://github.com/openscopeproject/InteractiveHtmlBom/wiki/Installation">Upstream installation</a> · <a href="LICENSE">License</a></p>
+<p>Upstream credits include Split.js, PEP.js, lz-string, KiBom and svgpathtools. The JDT Engineering logo identifies the maintainer and remains its trademark.</p>
+</main></html>

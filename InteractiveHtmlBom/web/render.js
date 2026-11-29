@@ -904,14 +904,18 @@ function handleMouseClick(e, layerdict) {
   }
   y = (devicePixelRatio * y / t.zoom - t.y - t.pany) / t.s;
   var v = rotateVector([x, y], -settings.boardRotation + (flip && settings.offsetBackRotation ? - 180 : 0));
+  selectBoardPoint(layerdict.layer, ...v);
+}
+
+function selectBoardPoint(layer, x, y) {
   if ("nets" in pcbdata) {
-    var net = netHitScan(layerdict.layer, ...v);
+    var net = netHitScan(layer, x, y);
     if (net !== highlightedNet) {
       netClicked(net);
     }
   }
   if (highlightedNet === null) {
-    var footprints = bboxHitScan(layerdict.layer, ...v);
+    var footprints = bboxHitScan(layer, x, y);
     if (footprints.length > 0) {
       footprintsClicked(footprints);
     }

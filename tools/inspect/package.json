@@ -1,0 +1,11 @@
+{
+  "name": "pcb-inspect-generator",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "playwright-core": "1.62.1"
+  },
+  "devDependencies": {
+    "marked": "18.2.1"
+  }
+}
